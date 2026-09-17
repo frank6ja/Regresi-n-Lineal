@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Regresión de Demanda</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme: light dark;
+  --bg:#f7f5f0;
+  --surface:#ffffff;
+  --surface-2:#efece3;
+  --border:#ded8c8;
+  --text:#232017;
+  --text-muted:#6b6558;
+  --accent:#2f5d8a;
+  --accent-ink:#eef4fa;
+  --line:#c8622c;
+  --forecast:#3f8361;
+  --grid:#e3ddce;
+  --shadow: 0 1px 2px rgba(35,32,23,.06), 0 6px 20px rgba(35,32,23,.05);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#1b1913;
+    --surface:#242119;
+    --surface-2:#2c2921;
+    --border:#3c382c;
+    --text:#efeadd;
+    --text-muted:#a39d8a;
+    --accent:#7fb3e0;
+    --accent-ink:#152736;
+    --line:#e58a53;
+    --forecast:#6dbf94;
+    --grid:#332f24;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
+  }
+}
+
+*{box-sizing:border-box;}
+html,body{margin:0;}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:"IBM Plex Sans", Arial, sans-serif;
+}
+.wrap{
+  max-width:1180px;
+  margin:0 auto;
+  padding:32px 20px 64px;
+  display:flex;
+  flex-direction:column;
+  gap:28px;
+}
+header{
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  border-bottom:1px solid var(--border);
+  padding-bottom:20px;
+}
+h1{
+  font-family:"Source Serif 4", Georgia, serif;
+  font-weight:600;
+  font-size:clamp(1.6rem, 1.2rem + 1.6vw, 2.3rem);
+  margin:0;
+  text-wrap:balance;
+  letter-spacing:-0.01em;
+}
+.subtitle{
+  color:var(--text-muted);
+  font-size:0.98rem;
+  max-width:65ch;
+  line-height:1.5;
+}
+.eyebrow{
+  text-transform:uppercase;
+  letter-spacing:.08em;
+  font-size:.72rem;
+  color:var(--accent);
+  font-weight:600;
+}
+
+.grid{
+  display:grid;
+  grid-template-columns: 1.05fr 1.3fr;
+  gap:24px;
+  align-items:start;
+}
+@media (max-width:860px){
+  .grid{grid-template-columns:1fr;}
+}
+
+.card{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:14px;
+  box-shadow:var(--shadow);
+  padding:20px 22px;
+}
+.card h2{
+  font-family:"Source Serif 4", Georgia, serif;
+  font-size:1.05rem;
+  margin:0 0 4px;
+  font-weight:600;
+}
+.card .hint{
+  color:var(--text-muted);
+  font-size:.84rem;
+  margin:0 0 16px;
+  line-height:1.5;
+}
+
+.field-row{
+  display:flex;
+  gap:10px;
+  margin-bottom:14px;
+  flex-wrap:wrap;
+}
+.field{
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  flex:1;
+  min-width:140px;
+}
+.field label{
+  font-size:.74rem;
+  color:var(--text-muted);
+  font-weight:600;
+  text-transform:uppercase;
+  letter-spacing:.04em;
+}
+input[type=text], input[type=number]{
+  font:inherit;
+  font-family:"IBM Plex Mono", monospace;
+  font-size:.92rem;
+  padding:7px 9px;
+  border:1px solid var(--border);
+  border-radius:8px;
+  background:var(--surface);
+  color:var(--text);
+  width:100%;
+}
+input[type=text]:focus, input[type=number]:focus{
+  outline:2px solid var(--accent);
+  outline-offset:1px;
+}
+
+table{
+  width:100%;
+  border-collapse:collapse;
+  font-family:"IBM Plex Mono", monospace;
+  font-variant-numeric:tabular-nums;
+  font-size:.9rem;
+}
+thead th{
+  text-align:left;
+  color:var(--text-muted);
+  font-family:"IBM Plex Sans", sans-serif;
+  text-transform:uppercase;
+  letter-spacing:.04em;
+  font-size:.7rem;
+  font-weight:600;
+  padding:0 8px 8px;
+  border-bottom:1px solid var(--border);
+}
+tbody td{
+  padding:4px 8px;
+  border-bottom:1px solid var(--grid);
+}
+tbody input{
+  border:1px solid transparent;
+  background:transparent;
+  padding:5px 6px;
+  border-radius:6px;
+}
+tbody input:hover{border-color:var(--border);}
+tbody input:focus{border-color:var(--accent); background:var(--surface-2);}
+.row-del{
+  background:none;
+  border:none;
+  color:var(--text-muted);
+  cursor:pointer;
+  font-size:1rem;
+  line-height:1;
+  padding:4px 6px;
+  border-radius:6px;
+}
+.row-del:hover{color:#b23b3b; background:var(--surface-2);}
+
+.table-actions{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-top:12px;
+  gap:10px;
+  flex-wrap:wrap;
+}
+button{
+  font:inherit;
+  cursor:pointer;
+  border-radius:9px;
+  border:1px solid var(--border);
+  background:var(--surface-2);
+  color:var(--text);
+  padding:8px 14px;
+  font-size:.86rem;
+  font-weight:600;
+  transition:transform .08s ease;
+}
+button:hover{transform:translateY(-1px);}
+button:active{transform:translateY(0);}
+button.primary{
+  background:var(--accent);
+  color:var(--accent-ink);
+  border-color:var(--accent);
+}
+button.ghost{
+  background:transparent;
+}
+.small{font-size:.78rem; padding:6px 10px;}
+
+.stat-grid{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:12px;
+  margin-top:6px;
+}
+@media (max-width:480px){ .stat-grid{grid-template-columns:1fr 1fr;} }
+.stat{
+  background:var(--surface-2);
+  border-radius:10px;
+  padding:12px 12px;
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+}
+.stat .k{
+  font-size:.68rem;
+  text-transform:uppercase;
+  letter-spacing:.05em;
+  color:var(--text-muted);
+  font-weight:600;
+}
+.stat .v{
+  font-family:"IBM Plex Mono", monospace;
+  font-size:1.15rem;
+  font-variant-numeric:tabular-nums;
+}
+.equation{
+  font-family:"IBM Plex Mono", monospace;
+  font-size:1.05rem;
+  background:var(--surface-2);
+  border-radius:10px;
+  padding:12px 14px;
+  margin-top:14px;
+  color:var(--accent);
+  word-break:break-word;
+}
+.interpretation{
+  font-size:.86rem;
+  color:var(--text-muted);
+  line-height:1.55;
+  margin-top:12px;
+}
+
+.chart-card svg{
+  width:100%;
+  height:auto;
+  overflow:visible;
+}
+.axis-label{
+  font-family:"IBM Plex Sans", sans-serif;
+  font-size:11px;
+  fill:var(--text-muted);
+}
+.tick-label{
+  font-family:"IBM Plex Mono", monospace;
+  font-size:10px;
+  fill:var(--text-muted);
+}
+.gridline{stroke:var(--grid); stroke-width:1;}
+.axisline{stroke:var(--text-muted); stroke-width:1;}
+.reg-line{stroke:var(--line); stroke-width:2.5; fill:none;}
+.reg-line-ext{stroke:var(--line); stroke-width:2; fill:none; stroke-dasharray:5 5; opacity:.7;}
+.pt{fill:var(--accent); stroke:var(--surface); stroke-width:1.5;}
+.pt-forecast{fill:var(--forecast); stroke:var(--surface); stroke-width:1.5;}
+
+.legend{
+  display:flex;
+  gap:18px;
+  flex-wrap:wrap;
+  margin-top:12px;
+  font-size:.8rem;
+  color:var(--text-muted);
+}
+.legend span{display:inline-flex; align-items:center; gap:6px;}
+.swatch{width:11px; height:11px; border-radius:3px; display:inline-block;}
+
+.forecast-panel{
+  display:flex;
+  gap:14px;
+  align-items:flex-end;
+  flex-wrap:wrap;
+  margin-top:16px;
+  padding-top:16px;
+  border-top:1px solid var(--border);
+}
+.forecast-result{
+  background:var(--surface-2);
+  border-radius:10px;
+  padding:10px 16px;
+  flex:1;
+  min-width:200px;
+}
+.forecast-result .k{font-size:.72rem; text-transform:uppercase; letter-spacing:.05em; color:var(--text-muted); font-weight:600;}
+.forecast-result .v{font-family:"IBM Plex Mono", monospace; font-size:1.3rem; color:var(--forecast); font-variant-numeric:tabular-nums;}
+
+footer{
+  color:var(--text-muted);
+  font-size:.78rem;
+  line-height:1.6;
+  border-top:1px solid var(--border);
+  padding-top:16px;
+}
+footer strong{color:var(--text);}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">Método de mínimos cuadrados</span>
+    <h1>Calculo de demanda por regresión lineal</h1>
+    <p class="subtitle">Ingrese observaciones históricas de una variable independiente (tiempo, precio o inversión en marketing) y la demanda observada. La herramienta ajusta la recta de mínimos cuadrados, reporta el coeficiente de determinación y proyecta la demanda para un valor futuro.</p>
+  </header>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Datos históricos</h2>
+      <p class="hint">Edite las etiquetas de las columnas si su variable independiente no es el tiempo (por ejemplo, "Precio ($)" en lugar de "Periodo"). Se incluyen datos de ejemplo de ventas mensuales.</p>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="xlabel">Variable independiente (X)</label>
+          <input type="text" id="xlabel" value="Periodo (mes)">
+        </div>
+        <div class="field">
+          <label for="ylabel">Variable dependiente (Y)</label>
+          <input type="text" id="ylabel" value="Demanda (unidades)">
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr><th style="width:38%">X</th><th style="width:38%">Y</th><th></th></tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+
+      <div class="table-actions">
+        <button class="ghost small" id="addRow">+ Agregar observación</button>
+        <button class="ghost small" id="resetData">Restaurar ejemplo</button>
+      </div>
+    </div>
+
+    <div class="card chart-card">
+      <h2>Resultados del modelo</h2>
+      <p class="hint">Recta ajustada, dispersión de los datos y proyección.</p>
+      <svg id="chart" viewBox="0 0 640 360" role="img" aria-label="Diagrama de dispersión con recta de regresión"></svg>
+      <div class="legend">
+        <span><span class="swatch" style="background:var(--accent)"></span> Observaciones históricas</span>
+        <span><span class="swatch" style="background:var(--line)"></span> Recta ajustada</span>
+        <span><span class="swatch" style="background:var(--forecast)"></span> Proyección</span>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat"><div class="k">Pendiente (b)</div><div class="v" id="statB">–</div></div>
+        <div class="stat"><div class="k">Intercepto (a)</div><div class="v" id="statA">–</div></div>
+        <div class="stat"><div class="k">R²</div><div class="v" id="statR2">–</div></div>
+      </div>
+      <div class="equation" id="equation">Ŷ = a + bX</div>
+      <div class="interpretation" id="interpretation"></div>
+
+      <div class="forecast-panel">
+        <div class="field" style="max-width:200px;">
+          <label for="forecastX">Proyectar para X =</label>
+          <input type="number" id="forecastX" value="12" step="any">
+        </div>
+        <div class="forecast-result">
+          <div class="k">Demanda proyectada (Ŷ)</div>
+          <div class="v" id="forecastY">–</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <strong>Nota metodológica.</strong> El modelo asume una relación lineal entre X e Y, errores homocedásticos e independientes, y que el patrón histórico se mantiene fuera del rango observado. La extrapolación (línea punteada) implica mayor incertidumbre cuanto más se aleje del rango de los datos; con R² bajo, o si se sospecha estacionalidad o no linealidad, se recomienda contrastar con modelos alternativos (regresión múltiple, series de tiempo estacionales, suavizamiento exponencial) antes de usar la proyección para decisiones de inventario o abastecimiento.
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var sample = [
+    {x:1, y:120}, {x:2, y:135}, {x:3, y:129}, {x:4, y:150},
+    {x:5, y:161}, {x:6, y:170}, {x:7, y:182}, {x:8, y:190}
+  ];
+  var state = { rows: sample.map(function(p){ return {x:p.x, y:p.y}; }) };
+
+  var rowsEl = document.getElementById('rows');
+  var addRowBtn = document.getElementById('addRow');
+  var resetBtn = document.getElementById('resetData');
+  var xlabelEl = document.getElementById('xlabel');
+  var ylabelEl = document.getElementById('ylabel');
+  var forecastXEl = document.getElementById('forecastX');
+  var svg = document.getElementById('chart');
+
+  function fmt(n, d){
+    if(!isFinite(n)) return '–';
+    d = d===undefined ? 3 : d;
+    return Number(n.toFixed(d)).toLocaleString('es-CO', {maximumFractionDigits:d});
+  }
+
+  function renderRows(){
+    rowsEl.innerHTML = '';
+    state.rows.forEach(function(row, i){
+      var tr = document.createElement('tr');
+
+      var tdX = document.createElement('td');
+      var inX = document.createElement('input');
+      inX.type = 'number'; inX.step = 'any'; inX.value = row.x; inX.id = 'x-'+i;
+      inX.addEventListener('input', function(){ row.x = parseFloat(inX.value); recompute(); });
+      tdX.appendChild(inX);
+
+      var tdY = document.createElement('td');
+      var inY = document.createElement('input');
+      inY.type = 'number'; inY.step = 'any'; inY.value = row.y; inY.id = 'y-'+i;
+      inY.addEventListener('input', function(){ row.y = parseFloat(inY.value); recompute(); });
+      tdY.appendChild(inY);
+
+      var tdDel = document.createElement('td');
+      var del = document.createElement('button');
+      del.className = 'row-del';
+      del.setAttribute('aria-label','Eliminar fila');
+      del.textContent = '✕';
+      del.addEventListener('click', function(){
+        state.rows.splice(i,1);
+        renderRows();
+        recompute();
+      });
+      tdDel.appendChild(del);
+
+      tr.appendChild(tdX); tr.appendChild(tdY); tr.appendChild(tdDel);
+      rowsEl.appendChild(tr);
+    });
+  }
+
+  function regression(points){
+    var n = points.length;
+    if(n < 2) return null;
+    var sumX=0,sumY=0,sumXY=0,sumX2=0,sumY2=0;
+    points.forEach(function(p){
+      sumX+=p.x; sumY+=p.y; sumXY+=p.x*p.y; sumX2+=p.x*p.x; sumY2+=p.y*p.y;
+    });
+    var denom = (n*sumX2 - sumX*sumX);
+    if(denom === 0) return null;
+    var b = (n*sumXY - sumX*sumY) / denom;
+    var a = (sumY - b*sumX) / n;
+    var rDenom = Math.sqrt((n*sumX2 - sumX*sumX) * (n*sumY2 - sumY*sumY));
+    var r = rDenom === 0 ? 0 : (n*sumXY - sumX*sumY) / rDenom;
+    var r2 = r*r;
+    return {a:a, b:b, r2:r2, n:n};
+  }
+
+  function svgns(tag){ return document.createElementNS('http://www.w3.org/2000/svg', tag); }
+
+  function drawChart(points, model, forecastPoint){
+    while(svg.firstChild) svg.removeChild(svg.firstChild);
+    var W=640,H=360, padL=56, padR=24, padT=20, padB=44;
+    var innerW = W-padL-padR, innerH = H-padT-padB;
+
+    var xs = points.map(function(p){return p.x;});
+    var ys = points.map(function(p){return p.y;});
+    if(forecastPoint){ xs = xs.concat([forecastPoint.x]); ys = ys.concat([forecastPoint.y]); }
+
+    var xMin = Math.min.apply(null, xs), xMax = Math.max.apply(null, xs);
+    var yMin = Math.min.apply(null, ys), yMax = Math.max.apply(null, ys);
+    if(xMin===xMax){ xMin-=1; xMax+=1; }
+    if(yMin===yMax){ yMin-=1; yMax+=1; }
+    var xPad = (xMax-xMin)*0.08, yPad=(yMax-yMin)*0.15;
+    xMin-=xPad; xMax+=xPad; yMin-=yPad; yMax+=yPad;
+    if(yMin>0) yMin = 0;
+
+    function sx(x){ return padL + (x-xMin)/(xMax-xMin)*innerW; }
+    function sy(y){ return padT + innerH - (y-yMin)/(yMax-yMin)*innerH; }
+
+    // grid + ticks
+    var nTicksY = 5, nTicksX = 6;
+    for(var i=0;i<=nTicksY;i++){
+      var yv = yMin + (yMax-yMin)*i/nTicksY;
+      var yy = sy(yv);
+      var gl = svgns('line');
+      gl.setAttribute('x1', padL); gl.setAttribute('x2', W-padR);
+      gl.setAttribute('y1', yy); gl.setAttribute('y2', yy);
+      gl.setAttribute('class','gridline');
+      svg.appendChild(gl);
+      var lbl = svgns('text');
+      lbl.setAttribute('x', padL-8); lbl.setAttribute('y', yy+3);
+      lbl.setAttribute('text-anchor','end');
+      lbl.setAttribute('class','tick-label');
+      lbl.textContent = fmt(yv,1);
+      svg.appendChild(lbl);
+    }
+    for(var j=0;j<=nTicksX;j++){
+      var xv = xMin + (xMax-xMin)*j/nTicksX;
+      var xx = sx(xv);
+      var lblx = svgns('text');
+      lblx.setAttribute('x', xx); lblx.setAttribute('y', H-padB+18);
+      lblx.setAttribute('text-anchor','middle');
+      lblx.setAttribute('class','tick-label');
+      lblx.textContent = fmt(xv,1);
+      svg.appendChild(lblx);
+    }
+
+    // axes
+    var axX = svgns('line');
+    axX.setAttribute('x1',padL); axX.setAttribute('x2',W-padR);
+    axX.setAttribute('y1', sy(Math.max(yMin,0))); axX.setAttribute('y2', sy(Math.max(yMin,0)));
+    axX.setAttribute('class','axisline');
+    svg.appendChild(axX);
+    var axY = svgns('line');
+    axY.setAttribute('x1',padL); axY.setAttribute('x2',padL);
+    axY.setAttribute('y1',padT); axY.setAttribute('y2',H-padB);
+    axY.setAttribute('class','axisline');
+    svg.appendChild(axY);
+
+    // axis labels
+    var xLab = svgns('text');
+    xLab.setAttribute('x', padL+innerW/2); xLab.setAttribute('y', H-4);
+    xLab.setAttribute('text-anchor','middle');
+    xLab.setAttribute('class','axis-label');
+    xLab.textContent = xlabelEl.value || 'X';
+    svg.appendChild(xLab);
+
+    var yLab = svgns('text');
+    yLab.setAttribute('x', -(padT+innerH/2)); yLab.setAttribute('y', 14);
+    yLab.setAttribute('text-anchor','middle');
+    yLab.setAttribute('transform','rotate(-90)');
+    yLab.setAttribute('class','axis-label');
+    yLab.textContent = ylabelEl.value || 'Y';
+    svg.appendChild(yLab);
+
+    // regression line
+    if(model){
+      var dataXMin = Math.min.apply(null, points.map(function(p){return p.x;}));
+      var dataXMax = Math.max.apply(null, points.map(function(p){return p.x;}));
+      var lineX1 = Math.max(xMin, Math.min(dataXMin, forecastPoint? forecastPoint.x : dataXMin));
+      var lineX2 = Math.min(xMax, Math.max(dataXMax, forecastPoint? forecastPoint.x : dataXMax));
+
+      function lineSeg(x1,x2,cls){
+        var l = svgns('line');
+        l.setAttribute('x1', sx(x1)); l.setAttribute('y1', sy(model.a+model.b*x1));
+        l.setAttribute('x2', sx(x2)); l.setAttribute('y2', sy(model.a+model.b*x2));
+        l.setAttribute('class', cls);
+        svg.appendChild(l);
+      }
+      // solid within observed range
+      lineSeg(dataXMin, dataXMax, 'reg-line');
+      // dashed extension to forecast / bounds if beyond observed range
+      if(lineX1 < dataXMin) lineSeg(lineX1, dataXMin, 'reg-line-ext');
+      if(lineX2 > dataXMax) lineSeg(dataXMax, lineX2, 'reg-line-ext');
+    }
+
+    // data points
+    points.forEach(function(p){
+      var c = svgns('circle');
+      c.setAttribute('cx', sx(p.x)); c.setAttribute('cy', sy(p.y));
+      c.setAttribute('r', 5);
+      c.setAttribute('class','pt');
+      var title = svgns('title');
+      title.textContent = (xlabelEl.value||'X')+': '+fmt(p.x,2)+' · '+(ylabelEl.value||'Y')+': '+fmt(p.y,2);
+      c.appendChild(title);
+      svg.appendChild(c);
+    });
+
+    // forecast point
+    if(forecastPoint){
+      var fc = svgns('circle');
+      fc.setAttribute('cx', sx(forecastPoint.x)); fc.setAttribute('cy', sy(forecastPoint.y));
+      fc.setAttribute('r', 6.5);
+      fc.setAttribute('class','pt-forecast');
+      var ft = svgns('title');
+      ft.textContent = 'Proyección — '+(xlabelEl.value||'X')+': '+fmt(forecastPoint.x,2)+' · '+(ylabelEl.value||'Y')+': '+fmt(forecastPoint.y,2);
+      fc.appendChild(ft);
+      svg.appendChild(fc);
+    }
+  }
+
+  function recompute(){
+    var points = state.rows.filter(function(p){ return isFinite(p.x) && isFinite(p.y); });
+    var model = regression(points);
+
+    var statB = document.getElementById('statB');
+    var statA = document.getElementById('statA');
+    var statR2 = document.getElementById('statR2');
+    var equation = document.getElementById('equation');
+    var interpretation = document.getElementById('interpretation');
+    var forecastYEl = document.getElementById('forecastY');
+
+    if(!model){
+      statB.textContent='–'; statA.textContent='–'; statR2.textContent='–';
+      equation.textContent = 'Ŷ = a + bX  (se requieren al menos 2 observaciones con X distintos)';
+      interpretation.textContent = '';
+      forecastYEl.textContent = '–';
+      drawChart(points, null, null);
+      return;
+    }
+
+    statB.textContent = fmt(model.b,3);
+    statA.textContent = fmt(model.a,3);
+    statR2.textContent = fmt(model.r2,4);
+
+    var sign = model.b >= 0 ? '+' : '−';
+    equation.textContent = 'Ŷ = ' + fmt(model.a,3) + ' ' + sign + ' ' + fmt(Math.abs(model.b),3) + ' · X';
+
+    var strength = model.r2 >= 0.7 ? 'fuerte' : (model.r2 >= 0.4 ? 'moderada' : 'débil');
+    var direction = model.b >= 0 ? 'aumenta' : 'disminuye';
+    interpretation.textContent = 'El modelo explica el ' + fmt(model.r2*100,1) + '% de la variabilidad de "' + (ylabelEl.value||'Y') + '" (ajuste ' + strength + '). Por cada unidad adicional de "' + (xlabelEl.value||'X') + '", la demanda estimada ' + direction + ' en ' + fmt(Math.abs(model.b),3) + ' unidades, con n = ' + model.n + ' observaciones.';
+
+    var fx = parseFloat(forecastXEl.value);
+    var forecastPoint = null;
+    if(isFinite(fx)){
+      var fy = model.a + model.b*fx;
+      forecastYEl.textContent = fmt(fy,2);
+      forecastPoint = {x:fx, y:fy};
+    } else {
+      forecastYEl.textContent = '–';
+    }
+
+    drawChart(points, model, forecastPoint);
+  }
+
+  addRowBtn.addEventListener('click', function(){
+    state.rows.push({x:'', y:''});
+    renderRows();
+    recompute();
+  });
+  resetBtn.addEventListener('click', function(){
+    state.rows = sample.map(function(p){ return {x:p.x, y:p.y}; });
+    renderRows();
+    recompute();
+  });
+  xlabelEl.addEventListener('input', recompute);
+  ylabelEl.addEventListener('input', recompute);
+  forecastXEl.addEventListener('input', recompute);
+
+  renderRows();
+  recompute();
+})();
+</script>
+
+</body>
+</html>
